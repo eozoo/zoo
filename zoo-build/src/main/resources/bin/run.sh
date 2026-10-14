@@ -71,9 +71,6 @@ up(){
     config || { LogError "config failed"; exit 1; }
 
     jvm_option="$jvm_option -Duser.dir=$app_home -Dspring.config.location=$app_home/config/"
-    if [ ! -z "$app_profile" ];then
-        jvm_option="$jvm_option -Dspring.profiles.active=$app_profile"
-    fi
     if [ "on" = "$java_agent" ];then
         jvm_option="$jvm_option -javaagent:$app_home/lib/$app_name-$app_version.jar"
     fi
@@ -97,9 +94,6 @@ start(){
     config || { LogError "config failed"; exit 1; }
 
     jvm_option="$jvm_option -Duser.dir=$app_home -Dspring.config.location=$app_home/config/"
-    if [ ! -z "$app_profile" ];then
-        jvm_option="$jvm_option -Dspring.profiles.active=$app_profile"
-    fi
     if [ "on" = "$java_agent" ];then
         jvm_option="$jvm_option -javaagent:$app_home/lib/$app_name-$app_version.jar"
     fi

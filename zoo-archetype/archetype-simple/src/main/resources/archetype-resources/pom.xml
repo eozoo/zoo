@@ -20,7 +20,7 @@
         <module>${rootArtifactId}-app</module>
         <module>${rootArtifactId}-service</module>
         <module>${rootArtifactId}-infra</module>
-        <module>${rootArtifactId}-client</module>
+        <module>${rootArtifactId}-rpc</module>
         <module>${rootArtifactId}-domain</module>
     </modules>
 

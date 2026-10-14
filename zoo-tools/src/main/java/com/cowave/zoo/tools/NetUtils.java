@@ -13,6 +13,8 @@
 package com.cowave.zoo.tools;
 
 import lombok.Getter;
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.net.*;
 import java.util.*;
@@ -26,13 +28,25 @@ public class NetUtils {
      * ip转int
      */
     public static int ipv4ToInt(String ip) {
-        String[] parts = ip.trim().split("\\.");
+        if (ip == null) {
+            throw new IllegalArgumentException("IP must not be null");
+        }
+
+        String[] parts = ip.trim().split("\\.", -1);
         if (parts.length != 4) {
             throw new IllegalArgumentException("Invalid ip format: " + ip);
         }
         int result = 0;
         for (String part : parts) {
-            result = (result << 8) | Integer.parseInt(part);
+            if (!part.matches("[0-9]{1,3}")) {
+                throw new IllegalArgumentException("Invalid ip format: " + ip);
+            }
+
+            int octet = Integer.parseInt(part);
+            if (octet > 255) {
+                throw new IllegalArgumentException("Invalid ip format: " + ip);
+            }
+            result = (result << 8) | octet;
         }
         return result;
     }
@@ -90,12 +104,31 @@ public class NetUtils {
     public static class IpMask {
         private final int network;
         private final int mask;
+
         public IpMask(String ipMask) {
-            String[] parts = ipMask.split("/");
+            if (ipMask == null) {
+                throw new IllegalArgumentException("IP mask must not be null");
+            }
+
+            String[] parts = ipMask.trim().split("/", -1);
+            if (parts.length > 2 || (parts.length == 2 && !parts[1].matches("[0-9]{1,2}"))) {
+                throw new IllegalArgumentException("Invalid ip mask: " + ipMask);
+            }
+
             String ip = parts[0];
             int prefix = parts.length > 1 ? Integer.parseInt(parts[1]) : 32;
+            if (prefix > 32) {
+                throw new IllegalArgumentException("Invalid ip mask: " + ipMask);
+            }
+
             this.mask = prefix == 0 ? 0 : -(1 << (32 - prefix));
             this.network = ipv4ToInt(ip) & mask;
+        }
+
+        @JsonCreator
+        private IpMask(@JsonProperty("network") int network, @JsonProperty("mask") int mask) {
+            this.network = network;
+            this.mask = mask;
         }
 
         public boolean contains(String ip){

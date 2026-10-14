@@ -28,6 +28,11 @@ import java.util.Map;
 public class CacheProperties {
 
     /**
+     * 是否缓存 null，默认启用；不影响空集合和空字符串
+     */
+    private boolean cacheNullValues = true;
+
+    /**
      * 是否启用L1缓存
      */
     private boolean l1Enable;

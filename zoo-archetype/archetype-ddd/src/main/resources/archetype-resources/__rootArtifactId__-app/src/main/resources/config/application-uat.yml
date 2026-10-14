@@ -1,0 +1,3 @@
+#set( $symbol_dollar = '$' )
+server:
+  port: $symbol_dollar{http_port:${serverPort}}

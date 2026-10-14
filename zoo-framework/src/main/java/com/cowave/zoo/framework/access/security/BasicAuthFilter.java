@@ -14,12 +14,11 @@ package com.cowave.zoo.framework.access.security;
 
 import com.cowave.zoo.http.client.constants.HttpHeader;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.ArrayUtils;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import jakarta.servlet.FilterChain;
@@ -28,10 +27,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Base64;
-import java.util.List;
 
 /**
  *
@@ -40,7 +36,7 @@ import java.util.List;
  */
 @Slf4j
 public class BasicAuthFilter extends OncePerRequestFilter {
-    private final List<AntPathRequestMatcher> authMatchers = new ArrayList<>();
+    private final RequestMatcher authMatcher;
     private final TenantUserDetailsService userDetailsService;
     private final TenantUserDetailsService defaultUserDetailsService;
     private final boolean basicWithConfigUser;
@@ -48,24 +44,20 @@ public class BasicAuthFilter extends OncePerRequestFilter {
 
     public BasicAuthFilter(TenantUserDetailsService userDetailsService, TenantUserDetailsService defaultUserDetailsService,
                            boolean basicWithConfigUser, PasswordEncoder passwordEncoder, String[] authUrls){
+        this.authMatcher = AccessUtils.createRequestMatcher(authUrls, null);
         this.userDetailsService = userDetailsService;
         this.defaultUserDetailsService = defaultUserDetailsService;
         this.basicWithConfigUser = basicWithConfigUser;
         this.passwordEncoder = passwordEncoder;
-        if(ArrayUtils.isNotEmpty(authUrls)){
-            Arrays.stream(authUrls).map(AntPathRequestMatcher::new).forEach(authMatchers::add);
-        }
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws ServletException, IOException {
-        for (AntPathRequestMatcher matcher : authMatchers) {
-                if (matcher.matches(request)) {
-                    basicAuth(request, response, chain);
-                    return;
-                }
-            }
-            chain.doFilter(request, response);
+        if (authMatcher.matches(request)) {
+            basicAuth(request, response, chain);
+            return;
+        }
+        chain.doFilter(request, response);
     }
 
     private void basicAuth(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws IOException, ServletException {

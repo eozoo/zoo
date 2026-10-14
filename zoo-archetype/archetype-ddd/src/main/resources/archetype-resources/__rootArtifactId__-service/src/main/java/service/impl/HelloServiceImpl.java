@@ -15,25 +15,23 @@
 #set( $symbol_escape = '\' )
 package ${package}.service.impl;
 
+import ${package}.domain.repository.facade.HelloRepositoryFacade;
 import ${package}.service.HelloService;
-import ${package}.domain.entity.HelloModel;
-import ${package}.domain.repository.HelloRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /**
+ * 问候查询服务实现
  *
  * @author ${author}
- *
  */
 @RequiredArgsConstructor
 @Service
 public class HelloServiceImpl implements HelloService {
-
-    private final HelloRepository helloRepository;
+    private final HelloRepositoryFacade helloRepositoryFacade;
 
     @Override
-    public HelloModel hello() {
-        return helloRepository.hello();
+    public String greeting() {
+        return helloRepositoryFacade.queryGreeting();
     }
 }

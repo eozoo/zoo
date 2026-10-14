@@ -11,8 +11,10 @@
 ##   ├─lib
 ##   │  └─${app_name}_${app_version}.jar
 ##   └─config
-##      └─application.yml
-##      └─...
+##      ├─application.yml
+##      ├─application-dev.yml
+##      ├─application-uat.yml
+##      └─application-prod.yml
 
 ## 工作目录为target
 build(){

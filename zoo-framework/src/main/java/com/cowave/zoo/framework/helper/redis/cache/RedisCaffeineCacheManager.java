@@ -15,6 +15,7 @@ package com.cowave.zoo.framework.helper.redis.cache;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+import org.springframework.cache.transaction.TransactionAwareCacheDecorator;
 
 import java.util.Collection;
 import java.util.concurrent.ConcurrentHashMap;
@@ -44,6 +45,7 @@ public class RedisCaffeineCacheManager implements CacheManager {
             return cache;
         }
         return caches.computeIfAbsent(cacheName,
-                k -> new RedisCaffeineCache(cacheName, cacheProperties, caffeineCache, redisCache));
+                k -> new TransactionAwareCacheDecorator(
+                        new RedisCaffeineCache(cacheName, cacheProperties, caffeineCache, redisCache)));
     }
 }

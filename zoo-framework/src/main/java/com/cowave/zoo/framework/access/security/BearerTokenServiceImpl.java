@@ -14,8 +14,6 @@ package com.cowave.zoo.framework.access.security;
 
 import cn.hutool.core.util.IdUtil;
 import com.cowave.zoo.http.client.asserts.HttpHintException;
-import com.cowave.zoo.http.client.asserts.I18Messages;
-import com.cowave.zoo.http.client.response.Response;
 import com.cowave.zoo.http.client.response.ResponseCode;
 import com.cowave.zoo.framework.access.Access;
 import com.cowave.zoo.framework.access.filter.AccessIdGenerator;
@@ -28,13 +26,11 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.redis.connection.ReturnType;
 import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.ZSetOperations;
-import org.springframework.http.MediaType;
 
 import jakarta.servlet.http.HttpServletResponse;
 
 import javax.crypto.SecretKey;
 import java.io.IOException;
-import java.io.PrintWriter;
 import java.security.Key;
 import java.security.PublicKey;
 import java.nio.charset.StandardCharsets;
@@ -925,16 +921,7 @@ public class BearerTokenServiceImpl implements BearerTokenService {
         if (response == null) {
             return;
         }
-        int httpStatus = responseCode.getStatus();
-        if (bearerTokenDelegate.alwaysReturnHttp200()) {
-            httpStatus = SUCCESS.getStatus();
-        }
-        response.setStatus(httpStatus);
-        response.setCharacterEncoding("UTF-8");
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        try (PrintWriter writer = response.getWriter()) {
-            writer.write(objectMapper.writeValueAsString(Response.msg(responseCode, I18Messages.msg(messageKey))));
-        }
+        AccessUtils.writeResponse(response, responseCode, messageKey, objectMapper, bearerTokenDelegate.alwaysReturnHttp200());
     }
 
     private boolean replaceLoginTokens(AccessUserDetails details, RefreshTokenInfo preRefresh, byte[] snapshot) {

@@ -14,6 +14,7 @@ package com.cowave.zoo.framework.helper.redis.cache;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.support.AbstractValueAdaptingCache;
+import org.springframework.cache.support.NullValue;
 
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -35,7 +36,7 @@ public class RedisCaffeineCache extends AbstractValueAdaptingCache {
 
     protected RedisCaffeineCache(String cacheName, CacheProperties cacheProperties,
                                  CaffeineCache caffeineCache, RedisCache redisCache) {
-        super(true);
+        super(cacheProperties.isCacheNullValues());
         this.cacheName = cacheName;
         this.cacheProperties = cacheProperties;
         this.caffeineCache = caffeineCache;
@@ -56,7 +57,7 @@ public class RedisCaffeineCache extends AbstractValueAdaptingCache {
     public <T> T get(Object key, Callable<T> valueLoader) {
         Object value = lookup(key);
         if (value != null) {
-            return (T) value;
+            return (T) fromStoreValue(value);
         }
 
         ReentrantLock lock = locks.get(key.toString());
@@ -67,12 +68,11 @@ public class RedisCaffeineCache extends AbstractValueAdaptingCache {
             lock.lock();
             value = lookup(key);
             if (value != null) {
-                return (T) value;
+                return (T) fromStoreValue(value);
             }
 
             value = valueLoader.call();
-            Object storeValue = toStoreValue(value);
-            put(key, storeValue);
+            put(key, value);
             return (T) value;
         } catch (Exception e) {
             throw new ValueRetrievalException(key, valueLoader, e.getCause());
@@ -140,7 +140,9 @@ public class RedisCaffeineCache extends AbstractValueAdaptingCache {
 
     private Object localGet(Object key){
         if(caffeineCache != null){
-            return caffeineCache.get(key);
+            Object value = caffeineCache.get(key);
+            // 关闭空值缓存后，忽略原来保存的空值标记。
+            return value instanceof NullValue && !isAllowNullValues() ? null : value;
         }
         return null;
     }
@@ -153,7 +155,12 @@ public class RedisCaffeineCache extends AbstractValueAdaptingCache {
 
     private Object redisGet(Object key){
         if(redisCache != null){
-            return redisCache.get(cacheName, key);
+            Object value = redisCache.get(cacheName, key);
+            // JSON 反序列化会产生新的空值标记实例，统一还原为 Spring 使用的单例。
+            if (value instanceof NullValue) {
+                return isAllowNullValues() ? NullValue.INSTANCE : null;
+            }
+            return value;
         }
         return null;
     }
@@ -166,8 +173,8 @@ public class RedisCaffeineCache extends AbstractValueAdaptingCache {
 
     @Override
     public void put(Object key, Object value) {
-        if(value == null){
-          return;
+        if (!isAllowNullValues() && (value == null || value instanceof NullValue)) {
+            return;
         }
         if (cacheProperties.l1Enable()){
             localPut(key, value);

@@ -34,11 +34,11 @@ public interface AccessInfoSetter {
 
     }
 
-    default void setCreateBy(String userCode){
+    default void setCreateBy(String userAccount){
 
     }
 
-    default void setUpdateBy(String userCode){
+    default void setUpdateBy(String userAccount){
 
     }
 

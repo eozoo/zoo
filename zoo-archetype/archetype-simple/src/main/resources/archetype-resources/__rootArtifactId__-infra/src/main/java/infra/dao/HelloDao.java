@@ -16,19 +16,20 @@
 package ${package}.infra.dao;
 
 import ${package}.domain.HelloModel;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 /**
+ * 问候查询实现
  *
  * @author ${author}
- *
  */
-@RequiredArgsConstructor
 @Repository
 public class HelloDao {
 
-    public HelloModel hello(){
-        return new HelloModel();
+    /**
+     * 查询问候语
+     */
+    public HelloModel queryGreeting() {
+        return new HelloModel("Hello world");
     }
 }

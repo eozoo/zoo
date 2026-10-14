@@ -20,11 +20,10 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import org.apache.commons.lang3.ArrayUtils;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -34,39 +33,24 @@ import org.springframework.web.filter.OncePerRequestFilter;
  */
 public class BearerTokenFilter extends OncePerRequestFilter {
 
-    private final List<AntPathRequestMatcher> permitAllMatchers = new ArrayList<>();
+    private final RequestMatcher anonymousMatcher;
 
     private final BearerTokenService bearerTokenService;
 
     private final boolean useRefreshToken;
 
-    public BearerTokenFilter(boolean useRefreshToken, BearerTokenService bearerTokenService, String[] ignoreUrls, Map<String, Set<String>> anonymousUrls) {
+    public BearerTokenFilter(boolean useRefreshToken, BearerTokenService bearerTokenService,
+                             String[] ignoreUrls, Map<String, Set<String>> anonymousUrls) {
+        this.anonymousMatcher = AccessUtils.createRequestMatcher(ignoreUrls, anonymousUrls);
         this.useRefreshToken = useRefreshToken;
         this.bearerTokenService = bearerTokenService;
-        if(ArrayUtils.isNotEmpty(ignoreUrls)){
-            Arrays.stream(ignoreUrls).map(AntPathRequestMatcher::new).forEach(permitAllMatchers::add);
-        }
-
-        if (anonymousUrls != null && !anonymousUrls.isEmpty()) {
-            for (Map.Entry<String, Set<String>> entry : anonymousUrls.entrySet()) {
-                String method = entry.getKey();
-                Set<String> urls = entry.getValue();
-                if ("ALL".equals(method)) {
-                    urls.stream().map(AntPathRequestMatcher::new).forEach(permitAllMatchers::add);
-                } else {
-                    urls.stream().map(url -> new AntPathRequestMatcher(url, method)).forEach(permitAllMatchers::add);
-                }
-            }
-        }
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws ServletException, IOException {
-        for (AntPathRequestMatcher matcher : permitAllMatchers) {
-            if (matcher.matches(request)) {
-                chain.doFilter(request, response);
-                return;
-            }
+        if (anonymousMatcher.matches(request)) {
+            chain.doFilter(request, response);
+            return;
         }
         bearerAuth(request, response, chain);
     }

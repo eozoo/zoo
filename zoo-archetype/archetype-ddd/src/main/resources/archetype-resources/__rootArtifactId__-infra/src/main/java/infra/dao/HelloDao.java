@@ -15,21 +15,19 @@
 #set( $symbol_escape = '\' )
 package ${package}.infra.dao;
 
-import ${package}.domain.entity.HelloModel;
 import ${package}.domain.repository.HelloRepository;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 /**
+ * 问候查询实现
  *
  * @author ${author}
- *
  */
-@RequiredArgsConstructor
 @Repository
 public class HelloDao implements HelloRepository {
 
-    public HelloModel hello(){
-        return new HelloModel();
+    @Override
+    public String queryGreeting() {
+        return "Hello world";
     }
 }

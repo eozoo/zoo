@@ -16,8 +16,8 @@
 package ${package}.service.impl;
 
 import ${package}.service.HelloService;
-import ${package}.infra.dao.HelloDao;
 import ${package}.domain.HelloModel;
+import ${package}.infra.dao.HelloDao;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -29,11 +29,10 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 @Service
 public class HelloServiceImpl implements HelloService {
-
     private final HelloDao helloDao;
 
     @Override
-    public HelloModel hello() {
-        return helloDao.hello();
+    public HelloModel greeting() {
+        return helloDao.queryGreeting();
     }
 }

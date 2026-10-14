@@ -13,8 +13,11 @@
 package com.cowave.zoo.framework.access.security;
 
 /**
- * 待加载的授权令牌，ownerIndex指向展示行；OAuth属于账号，不属于展示行对应的设备
+ * 待加载的 OAuth 授权令牌。
  *
+ * @param ownerIndex 在线设备展示行的索引，用于挂载账号的授权记录
+ * @param userAccount 授权令牌所属账号
+ * @param tokenKey 授权令牌的存储键
  * @author shanhuiming
  */
 public record OnlineRecord(int ownerIndex, String userAccount, String tokenKey) {

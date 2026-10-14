@@ -13,4 +13,11 @@
     <name>${rootArtifactId}-domain</name>
     <description>领域模型</description>
     <url>https://github.com/eozoo/zoo</url>
+    <dependencies>
+        <dependency>
+            <groupId>${groupId}</groupId>
+            <artifactId>${rootArtifactId}-rpc-proto</artifactId>
+            <version>${version}</version>
+        </dependency>
+    </dependencies>
 </project>

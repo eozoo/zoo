@@ -14,6 +14,7 @@ package com.cowave.zoo.framework.access;
 
 import com.cowave.zoo.framework.access.security.AccessUser;
 import com.cowave.zoo.framework.access.security.AuthMode;
+import com.cowave.zoo.framework.access.security.VerifyMode;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
@@ -66,7 +67,11 @@ public class AccessProperties {
     private OauthConfig oauth;
 
     public boolean authEnable() {
-        return Optional.ofNullable(auth).map(auth -> auth.enable).orElse(false);
+        return authVerifyMode() == VerifyMode.LOCAL;
+    }
+
+    public VerifyMode authVerifyMode() {
+        return Optional.ofNullable(auth).map(AuthConfig::getVerifyMode).orElse(VerifyMode.DISABLED);
     }
 
     public AuthMode authMode() {
@@ -187,9 +192,9 @@ public class AccessProperties {
     public static class AuthConfig {
 
         /**
-         * 是否开启访问鉴权
+         * 访问认证模式
          */
-        private boolean enable;
+        private VerifyMode verifyMode = VerifyMode.DISABLED;
 
         /**
          * 默认用户

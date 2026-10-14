@@ -35,7 +35,13 @@ public interface CustomValueParser<T> {
         return switch (valueType) {
             case "int32" -> Integer.valueOf(String.valueOf(value));
             case "int64" -> Long.valueOf(String.valueOf(value));
-            case "bool" -> Boolean.valueOf(String.valueOf(value));
+            case "bool" -> {
+                String boolValue = String.valueOf(value);
+                if (!"true".equalsIgnoreCase(boolValue) && !"false".equalsIgnoreCase(boolValue)) {
+                    throw new IllegalArgumentException("Invalid boolean value: " + boolValue);
+                }
+                yield Boolean.valueOf(boolValue);
+            }
             case "float" -> Float.valueOf(String.valueOf(value));
             case "double" -> Double.valueOf(String.valueOf(value));
             case "decimal" -> new BigDecimal(String.valueOf(value));

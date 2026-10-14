@@ -21,6 +21,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.support.ResourceBundleMessageSource;
 
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.stream.Stream;
 
 /**
@@ -45,6 +46,7 @@ public class I18nConfiguration {
         ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
         messageSource.setBasenames(array);
         messageSource.setDefaultEncoding("UTF-8");
+        messageSource.setDefaultLocale(Locale.SIMPLIFIED_CHINESE);
         return messageSource;
     }
 }

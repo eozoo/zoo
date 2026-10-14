@@ -15,15 +15,12 @@
 #set( $symbol_escape = '\' )
 package ${package}.domain;
 
-import lombok.Data;
-
 /**
+ * 问候信息
  *
+ * @param say 问候语
  * @author ${author}
- *
  */
-@Data
-public class HelloModel {
+public record HelloModel(String say) {
 
-    private String say = "Hello world";
 }

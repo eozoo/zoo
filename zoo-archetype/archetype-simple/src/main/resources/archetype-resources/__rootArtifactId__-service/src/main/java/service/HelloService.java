@@ -24,5 +24,8 @@ import ${package}.domain.HelloModel;
  */
 public interface HelloService {
 
-    HelloModel hello();
+    /**
+     * 查询问候语
+     */
+    HelloModel greeting();
 }

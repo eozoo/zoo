@@ -22,6 +22,7 @@ import com.cowave.zoo.tools.SpringContext;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.ArrayUtils;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -76,6 +77,7 @@ public class SecurityConfiguration {
         return new BearerTokenDelegateImpl(accessProperties, applicationProperties);
     }
 
+    @ConditionalOnClass(name = "org.springframework.data.redis.connection.RedisConnection")
     @ConditionalOnMissingBean(BearerTokenService.class)
     @Bean
     public BearerTokenService bearerTokenService(@Nullable RedisHelper redisHelper, ObjectMapper objectMapper,
@@ -115,6 +117,10 @@ public class SecurityConfiguration {
                 sessionManagement.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         // 取消X-Frame-Options，允许嵌入到<iframe>
         httpSecurity.headers(headers -> headers.frameOptions(HeadersConfigurer.FrameOptionsConfig::disable));
+        if (accessProperties.authVerifyMode() == VerifyMode.GATEWAY) {
+            return gatewaySecurityFilterChain(httpSecurity);
+        }
+
         // username:password Base64编码
         httpSecurity.httpBasic(Customizer.withDefaults());
         if (accessProperties.authEnable()) {
@@ -148,7 +154,7 @@ public class SecurityConfiguration {
     @ConditionalOnMissingBean(SecurityFilterChain.class)
     @Bean
     public SecurityFilterChain accessBearerSecurityFilterChain(
-            HttpSecurity httpSecurity, @Nullable BearerTokenService bearerTokenService,
+            HttpSecurity httpSecurity, ObjectProvider<BearerTokenService> bearerTokenService,
             TenantUserDetailsService userDetailsService, PasswordEncoder passwordEncoder) throws Exception {
         return newBearerSecurityFilterChain(httpSecurity, bearerTokenService, userDetailsService, passwordEncoder, false);
     }
@@ -160,12 +166,12 @@ public class SecurityConfiguration {
     @ConditionalOnMissingBean(SecurityFilterChain.class)
     @Bean
     public SecurityFilterChain refreshBearerSecurityFilterChain(
-            HttpSecurity httpSecurity, @Nullable BearerTokenService bearerTokenService,
+            HttpSecurity httpSecurity, ObjectProvider<BearerTokenService> bearerTokenService,
             TenantUserDetailsService userDetailsService, PasswordEncoder passwordEncoder) throws Exception {
         return newBearerSecurityFilterChain(httpSecurity, bearerTokenService, userDetailsService, passwordEncoder, true);
     }
 
-    private SecurityFilterChain newBearerSecurityFilterChain(HttpSecurity httpSecurity, BearerTokenService bearerTokenService,
+    private SecurityFilterChain newBearerSecurityFilterChain(HttpSecurity httpSecurity, ObjectProvider<BearerTokenService> bearerTokenServices,
                                                              TenantUserDetailsService userDetailsService, PasswordEncoder passwordEncoder, boolean useRefreshToken) throws Exception {
         if (ArrayUtils.isNotEmpty(accessProperties.authUrls())) {
             httpSecurity.securityMatcher(accessProperties.authUrls());
@@ -178,6 +184,10 @@ public class SecurityConfiguration {
                 sessionManagement.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         // 取消X-Frame-Options，允许嵌入到<iframe>
         httpSecurity.headers(headers -> headers.frameOptions(frameOptions -> frameOptions.disable()));
+        if (accessProperties.authVerifyMode() == VerifyMode.GATEWAY) {
+            return gatewaySecurityFilterChain(httpSecurity);
+        }
+
         if (accessProperties.authEnable()) {
             String[] basicUrls = accessProperties.basicUrls();
             String[] ignoreUrls = accessProperties.ignoreUrls();
@@ -203,7 +213,8 @@ public class SecurityConfiguration {
 
             boolean basicWithConfigUser = accessProperties.basicWithConfigUser();
 
-            // Bearer Token认证
+            // 本地认证使用令牌服务，网关模式只使用令牌解析委托。
+            BearerTokenService bearerTokenService = bearerTokenServices.getObject();
             BearerTokenFilter bearerTokenFilter = new BearerTokenFilter(useRefreshToken, bearerTokenService, ignoreUrls, anonymousUrls);
             httpSecurity.addFilterBefore(bearerTokenFilter, UsernamePasswordAuthenticationFilter.class);
 
@@ -220,6 +231,14 @@ public class SecurityConfiguration {
         return httpSecurity.build();
     }
 
+    private SecurityFilterChain gatewaySecurityFilterChain(HttpSecurity httpSecurity) throws Exception {
+        GatewayIdentityFilter gatewayFilter = new GatewayIdentityFilter(accessProperties.ignoreUrls(), getAnonymousUrl(),
+                SpringContext.getBean(ObjectMapper.class), SpringContext.getBean(BearerTokenDelegate.class));
+        httpSecurity.addFilterBefore(gatewayFilter, UsernamePasswordAuthenticationFilter.class);
+        httpSecurity.authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll());
+        return httpSecurity.build();
+    }
+
     private Map<String, Set<String>> getAnonymousUrl() {
         RequestMappingHandlerMapping requestMappingHandlerMapping = SpringContext.getBean("requestMappingHandlerMapping");
         Map<RequestMappingInfo, HandlerMethod> handlerMethodMap = requestMappingHandlerMapping.getHandlerMethods();
@@ -232,23 +251,12 @@ public class SecurityConfiguration {
                 RequestMappingInfo requestMappingInfo = infoEntry.getKey();
                 List<RequestMethod> requestMethods = new ArrayList<>(requestMappingInfo.getMethodsCondition().getMethods());
 
-                // PathPattern → Ant: {*var}→**, {var}→*, 末尾变量额外生成 */  兜底trailing slash
-                Set<String> antPatterns = new HashSet<>();
-                for (String pathPattern : requestMappingInfo.getPathPatternsCondition().getPatternValues()) {
-                    String antPattern = pathPattern
-                            .replaceAll("\\{\\*[^}]+}", "**")
-                            .replaceAll("\\{[^}]+}", "*");
-                    antPatterns.add(antPattern);
-                    if (pathPattern.matches(".*\\{[^}]+}$")) {
-                        antPatterns.add(antPattern + "/");
-                    }
-                }
-
+                Set<String> paths = requestMappingInfo.getPathPatternsCondition().getPatternValues();
                 if (requestMethods.isEmpty()) {
-                    anonymousUrls.computeIfAbsent("ALL", k -> new HashSet<>()).addAll(antPatterns);
+                    anonymousUrls.computeIfAbsent("ALL", k -> new HashSet<>()).addAll(paths);
                 } else {
                     for (RequestMethod requestMethod : requestMethods) {
-                        anonymousUrls.computeIfAbsent(requestMethod.name(), k -> new HashSet<>()).addAll(antPatterns);
+                        anonymousUrls.computeIfAbsent(requestMethod.name(), k -> new HashSet<>()).addAll(paths);
                     }
                 }
             }

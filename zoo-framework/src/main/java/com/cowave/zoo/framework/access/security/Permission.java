@@ -27,7 +27,6 @@ import com.google.common.base.Objects;
 
 import lombok.RequiredArgsConstructor;
 
-import static com.cowave.zoo.http.client.constants.HttpHeader.X_User_Payload;
 
 /**
  *
@@ -120,7 +119,7 @@ public class Permission {
     }
 
     public boolean isIgnore() {
-        return !accessProperties.authEnable() && StringUtils.isBlank(Access.getRequestHeader(X_User_Payload));
+        return accessProperties.authVerifyMode() == VerifyMode.DISABLED;
     }
 
     private boolean matchPermit(String srcPermit, String destPermit) {

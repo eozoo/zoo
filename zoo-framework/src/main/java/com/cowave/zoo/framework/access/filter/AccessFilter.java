@@ -15,14 +15,15 @@ package com.cowave.zoo.framework.access.filter;
 import com.cowave.zoo.framework.access.annotation.Sensitive;
 import com.cowave.zoo.framework.access.annotation.SensitiveSerializerModifier;
 import com.cowave.zoo.http.client.asserts.I18Messages;
-import com.cowave.zoo.http.client.response.Response;
 import com.cowave.zoo.framework.access.Access;
 import com.cowave.zoo.framework.access.AccessLogger;
 import com.cowave.zoo.framework.access.AccessProperties;
-import com.cowave.zoo.framework.access.security.AccessUserDetails;
+import com.cowave.zoo.framework.access.security.AccessUtils;
+import com.cowave.zoo.framework.access.security.BearerTokenDelegate;
+import com.cowave.zoo.framework.access.security.VerifyMode;
+import io.jsonwebtoken.Jwts;
 import com.cowave.zoo.tools.ServletUtils;
 import com.cowave.zoo.tools.SpringContext;
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectWriter;
 import com.fasterxml.jackson.databind.module.SimpleModule;
@@ -31,7 +32,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.tomcat.util.http.MimeHeaders;
 import org.slf4j.MDC;
 import org.springframework.core.DefaultParameterNameDiscoverer;
-import org.springframework.http.MediaType;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMethod;
@@ -50,7 +50,6 @@ import java.lang.reflect.Parameter;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-import static com.cowave.zoo.framework.access.security.BearerTokenDelegate.*;
 import static com.cowave.zoo.http.client.constants.HttpCode.BAD_REQUEST;
 import static com.cowave.zoo.http.client.constants.HttpCode.SUCCESS;
 import static com.cowave.zoo.http.client.constants.HttpHeader.*;
@@ -257,7 +256,7 @@ public class AccessFilter implements Filter {
         String method = httpServletRequest.getMethod().toLowerCase();
 
         Access access = new Access(true, accessId, accessIp, accessUrl, method, System.currentTimeMillis());
-        parseAuthorizationIfNeed(access);
+        populateGatewayIdentity(httpServletRequest, access);
         Access.set(access);
 
         // 日志脱敏信息
@@ -271,16 +270,8 @@ public class AccessFilter implements Filter {
             accessRequestWrapper.recordAccessParams();
         } catch (Exception e) {
             AccessLogger.error("", e);
-            int httpStatus = BAD_REQUEST.getStatus();
-            if (accessProperties.isAlwaysSuccess()) {
-                httpStatus = SUCCESS.getStatus();
-            }
-            HttpServletResponse httpResponse = (HttpServletResponse) response;
-            httpResponse.setCharacterEncoding("UTF-8");
-            httpResponse.setContentType(MediaType.APPLICATION_JSON_VALUE);
-            httpResponse.setStatus(httpStatus);
-            response.getWriter().write(objectMapper.writeValueAsString(
-                    Response.msg(BAD_REQUEST, I18Messages.msg("frame.advice.httpMessageConversionException"))));
+            AccessUtils.writeResponse(httpServletResponse, BAD_REQUEST,
+                    "frame.advice.httpMessageConversionException", objectMapper, accessProperties.isAlwaysSuccess());
             return;
         }
 
@@ -333,9 +324,9 @@ public class AccessFilter implements Filter {
         return null;
     }
 
-    private void parseAuthorizationIfNeed(Access access) {
-        String jwt = Access.getRequestHeader(accessProperties.tokenKey());
-        if (StringUtils.isBlank(jwt) || accessProperties.authEnable()) {
+    private void populateGatewayIdentity(HttpServletRequest request, Access access) {
+        String jwt = request.getHeader(accessProperties.tokenKey());
+        if (StringUtils.isBlank(jwt) || accessProperties.authVerifyMode() != VerifyMode.GATEWAY) {
             return;
         }
 
@@ -344,41 +335,14 @@ public class AccessFilter implements Filter {
             return;
         }
 
-        // 如果携带了访问令牌但是服务没有开启鉴权，这里解析一下认证信息
-        String payload = parts[1];
-        String json = new String(Base64.getUrlDecoder().decode(payload));
+        // 网关已经验签，当前服务只解析认证信息就行
         try {
+            byte[] json = Base64.getUrlDecoder().decode(parts[1]);
             Map<String, Object> claims = objectMapper.readValue(json, Map.class);
-            AccessUserDetails userDetails = new AccessUserDetails();
-            userDetails.setAuthType((String) claims.get(CLAIM_TYPE));
-            userDetails.setAccessId((String) claims.get(CLAIM_ACCESS_ID));
-            userDetails.setRefreshId((String) claims.get(CLAIM_REFRESH_ID));
-            userDetails.setDeviceId((String) claims.get(CLAIM_DEVICE_ID));
-            // tenant
-            userDetails.setTenantId(claims.get(CLAIM_TENANT_ID));
-            userDetails.setTenantCode((String) claims.get(CLAIM_TENANT_CODE));
-            // user
-            userDetails.setUserId(claims.get(CLAIM_USER_ID));
-            userDetails.setUserCode(claims.get(CLAIM_USER_CODE));
-            userDetails.setUsername((String) claims.get(CLAIM_USER_ACCOUNT));
-            userDetails.setUserNick((String) claims.get(CLAIM_USER_NAME));
-            userDetails.setUserProperties((Map<String, Object>) claims.get(CLAIM_USER_PROPERTIES));
-            // dept
-            userDetails.setDeptId(claims.get(CLAIM_DEPT_ID));
-            userDetails.setDeptCode(claims.get(CLAIM_DEPT_CODE));
-            userDetails.setDeptName((String) claims.get(CLAIM_DEPT_NAME));
-            // cluster
-            userDetails.setClusterId((Integer) claims.get(CLAIM_CLUSTER_ID));
-            userDetails.setClusterLevel((Integer) claims.get(CLAIM_CLUSTER_LEVEL));
-            userDetails.setClusterName((String) claims.get(CLAIM_CLUSTER_NAME));
-            // roles
-            userDetails.setRoles((List<String>) claims.get(CLAIM_USER_ROLE));
-            // permits
-            userDetails.setPermissions((List<String>) claims.get(CLAIM_USER_PERM));
-            // 设置
-            access.setUserDetails(userDetails);
-        } catch (JsonProcessingException e) {
-            log.error("", e);
+            BearerTokenDelegate delegate = SpringContext.getBean(BearerTokenDelegate.class);
+            access.setUserDetails(delegate.parseAccessClaims(Jwts.claims().add(claims).build()));
+        } catch (IOException | IllegalArgumentException exception) {
+            access.setUserDetails(null);
         }
     }
 

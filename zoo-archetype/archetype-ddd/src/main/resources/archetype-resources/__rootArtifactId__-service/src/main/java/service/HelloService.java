@@ -15,14 +15,15 @@
 #set( $symbol_escape = '\' )
 package ${package}.service;
 
-import ${package}.domain.entity.HelloModel;
-
 /**
+ * 问候查询服务
  *
  * @author ${author}
- *
  */
 public interface HelloService {
 
-    HelloModel hello();
+    /**
+     * 查询问候语
+     */
+    String greeting();
 }

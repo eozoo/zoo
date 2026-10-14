@@ -49,7 +49,7 @@ public class BearerTokenServiceTest {
         when(accessIdGenerator.newAccessId()).thenReturn("test-access-id");
 
         authConfig = new AccessProperties.AuthConfig();
-        authConfig.setEnable(true);
+        authConfig.setVerifyMode(VerifyMode.LOCAL);
 
         accessProperties = new AccessProperties();
         accessProperties.setAuth(authConfig);

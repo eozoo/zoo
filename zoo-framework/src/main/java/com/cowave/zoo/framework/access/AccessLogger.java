@@ -19,7 +19,6 @@ import com.cowave.zoo.framework.access.annotation.SensitiveSerializerModifier;
 import com.cowave.zoo.http.client.response.HttpResponse;
 import com.cowave.zoo.http.client.response.Response;
 import com.cowave.zoo.framework.access.filter.AccessIdGenerator;
-import com.cowave.zoo.framework.access.security.AccessInfoSetter;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectWriter;
@@ -29,7 +28,6 @@ import org.aspectj.lang.annotation.AfterReturning;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.annotation.Before;
 import org.aspectj.lang.annotation.Pointcut;
-import org.aspectj.lang.reflect.MethodSignature;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -99,23 +97,6 @@ public class AccessLogger {
         if (access == null) {
             access = Access.newAccess(accessIdGenerator);
             Access.set(access);
-        }
-
-        // 尝试设置下参数对象AccessInfoSetter
-        MethodSignature signature = (MethodSignature) point.getSignature();
-        String[] paramNames = signature.getParameterNames();
-        if (paramNames != null) {
-            Object[] args = point.getArgs();
-            for (Object arg : args) {
-                if (arg == null) {
-                    continue;
-                }
-                Class<?> clazz = arg.getClass();
-                if (AccessInfoSetter.class.isAssignableFrom(clazz)) {
-                    AccessInfoSetter infoSetter = (AccessInfoSetter) arg;
-                    infoSetter.setAccessInfo();
-                }
-            }
         }
     }
 

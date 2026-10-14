@@ -10,20 +10,15 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and limitations under the License.
  */
-#set( $symbol_pound = '#' )
-#set( $symbol_dollar = '$' )
-#set( $symbol_escape = '\' )
 package ${package}.domain.repository;
 
-import ${package}.domain.entity.HelloModel;
+import ${package}.domain.repository.facade.HelloRepositoryFacade;
 
 /**
- * 仓储接口，将领域的业务定义与底层技术实现分离
+ * 问候仓储
  *
  * @author ${author}
- *
  */
-public interface HelloRepository {
+public interface HelloRepository extends HelloRepositoryFacade {
 
-    HelloModel hello();
 }

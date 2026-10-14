@@ -1,14 +1,9 @@
-spring:
-  config:
-    activate:
-      on-profile: dev
-    import:
-      - dev\application.yml
+server:
+  servlet:
+    context-path: ${serverPath}
 
----
 spring:
-  config:
-    activate:
-      on-profile: prod
-    import:
-      - prod\application.yml
+  application:
+    name: ${rootArtifactId}
+  profiles:
+    active: dev
